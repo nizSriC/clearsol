@@ -8,6 +8,13 @@ Most newcomers view crypto as lawless, confusing, and full of hidden traps: copy
 
 ## Screenshots
 
+### Stocks & Compare — Real-World Assets vs. Crypto Simulator & Live Spread Check
+![ClearSol Stocks and Compare](public/screenshots/stocks-compare.jpg)
+
+### Explore Assets (Plain-English Guides) & Live Wallet Profile Dropdown
+![ClearSol Explore Assets and Wallet Profile](public/screenshots/explore-wallet-profile.jpg)
+
+### Safety Check — Plain-English Token & Wallet Scanner
 ![ClearSol Safety Check](public/screenshots/safety-check.jpg)
 
 ---
