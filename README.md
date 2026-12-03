@@ -14,23 +14,24 @@ Most newcomers view crypto as lawless, confusing, and full of hidden traps: copy
 
 ## Core Features
 
-1. **Plain-English Asset Safety Passport (`Check Any Asset`)**
-   - Search by familiar name (`Apple`, `Bitcoin`, `Gold`, `USDC`, `Bonk`) or paste any Solana token address/link.
-   - Translates technical contract & DEX risks into everyday human guarantees: supply printing locks, wallet freeze risk, whale concentration, 24h sell pressure, and a **Real-World $100 Exit Test** (estimating what $100 converts back to immediately based on pool cash reserves).
-   - Multi-currency display (`USD $`, `BRL R$`, `EUR €`) for instant real-world context.
-2. **Everyday Familiar Assets & Tokenized RWAs**
-   - Guided entry point featuring regulated digital dollars (`USDC`, `USDY`), wrapped Bitcoin (`cbBTC`), physical gold (`XAUT0`), and tokenized equities/ETFs (`SPYx`, `NVDAx`, `AAPLx`) alongside live CoinGecko RWA benchmarks and live trending Solana pools for contrast.
-3. **Clean & Real Wallet X-Ray + 1-Click SOL Deposit Recovery (`My Clean Wallet`)**
-   - Compares **What Wallet Apps Claim** (*paper value*) against **Real Cash-Out Value Today** (discounting tokens whose pool liquidity cannot absorb a sale).
-   - Detects empty leftover SPL / Token-2022 accounts and worthless spam dust, allowing the owner wallet to close empty accounts onchain and **reclaim locked ~0.002 SOL rent deposits** in 1 click.
-4. **Eligible vs. Ineligible Airdrops & Anti-Phishing Shield (`Airdrops & Claims`)**
-   - Checks any Solana wallet against official **Jupiter Merkle Distributors** (`JUP`, `CLOUD`, `DBR`, `ZEUS`, `WEN`, `UPT` + onchain `ClaimStatus` PDA verification) and **Streamflow Solana Airdrop Distributors**.
-   - Cross-audits every discovered airdrop token against **CoinGecko's live USD prices & DEX pool reserves** to separate **Verified Claimable Money** from **$0-Liquidity Bait Drops** (hiding external links on unverified drops) while explicitly listing **Not Eligible** official campaigns + a plain-English educational FAQ.
-   - Smart search detection: pasting a Solana wallet address into `Check Any Asset` automatically recognizes it onchain as a wallet and offers 1-click routing to `Airdrops & Claims` or `My Clean Wallet`.
-5. **Price-Shielded Swaps (Jupiter × CoinGecko Fair-Price Guard)**
-   - Before signing a swap on Solana, ClearSol compares Jupiter's live route output against CoinGecko's independent USD token prices, warning or blocking trades when thin liquidity would cause an unfair loss (`>5%` gap).
-6. **Shareable Safety Links & Solana Actions / Blinks**
-   - Includes `/actions.json` and `/api/actions/check` following the Solana Actions specification so safety checks can be shared and unfurled anywhere.
+1. **Stocks & Real-World vs. Crypto Simulator (`Stocks & Compare`)**
+   - *"Yes — you can buy Apple, NVIDIA, S&P 500 & Gold right on Solana."*
+   - Interactive daily multi-line SVG chart (`30D / 90D / 180D`) with hover crosshair and daily tooltips comparing $100 / $500 / $1,000 across tokenized equities (`SPYx`, `AAPLx`, `NVDAx`), physical gold (`XAUT0`), US Treasuries (`USDY`), Bitcoin (`cbBTC`), Solana (`SOL`), or any custom Solana token—showing exact **Start → Today** prices, **Final Value**, and **Worst Drop Along the Way (Max Drawdown)**.
+   - **Live Onchain Spread Monitor:** compares live Solana DEX prices for tokenized stocks & gold against CoinGecko's global `/rwas/markets` reference benchmarks so newcomers know if they're paying a fair price or an off-hours spread.
+2. **Plain-English Asset Safety Passport (`Safety Check`)**
+   - Search by familiar name (`Apple`, `Bitcoin`, `Gold`, `USDC`, `Bonk`), paste any Solana token address, or paste a Solana wallet address (smart onchain detection automatically offers 1-click routing to `Airdrops & FAQ` or `Clean Wallet`).
+   - Translates contract & DEX risks into everyday human guarantees: supply printing locks, wallet freeze risk, whale concentration, 24h sell pressure, and a **Real-World $100 Exit Test**.
+3. **Guided Catalog & Speculation Radar (`Explore Assets`)**
+   - Curated cards for Digital Dollars, US Treasury Yield, Tokenized Stocks, Gold & Bitcoin—each with an interactive **`i`** explainer (*How it works* + *Good to know*)—plus a live **Speculation Radar** of trending Solana pools for contrast.
+4. **Protected Convert (`Protected Convert`)**
+   - Compares Jupiter's live swap route against CoinGecko's independent USD token prices before signing, capping slippage at 1% and automatically blocking trades with >5% unfair value loss.
+5. **Clean Wallet, SOL Deposit Recovery & Trading Reality PnL (`Clean Wallet` + Top-Right Wallet Profile)**
+   - Compares **What Wallet Apps Claim** (*paper value*) against **Real Cash-Out Value Today** and lets the owner close empty SPL / Token-2022 slots (or burn sub-$0.10 dust) to **reclaim locked ~0.002 SOL rent deposits**.
+   - Includes **Trading Reality (PnL)** powered by CoinGecko's Analyst Wallet PnL endpoint (realized/unrealized PnL and win rate), plus a custom **Wallet Profile Dropdown** in the top-right corner showing live holdings on every tab.
+6. **Eligible vs. Ineligible Airdrops & Anti-Phishing Shield (`Airdrops & FAQ`)**
+   - Checks official **Jupiter Merkle Distributors** (`JUP`, `CLOUD`, `DBR`, `ZEUS`, `WEN`, `UPT` + onchain `ClaimStatus` PDA verification) and **Streamflow Solana Distributors**, cross-auditing every token with CoinGecko to quarantine `$0`-liquidity bait drops while clearly listing **Not Eligible** official campaigns + a plain-English FAQ.
+7. **Shareable Safety Links & Solana Actions / Blinks**
+   - Exposes `/actions.json` and `/api/actions/check` following the Solana Actions specification.
 
 ---
 
@@ -56,7 +57,7 @@ Market data and onchain pool analytics are attributed throughout the UI followin
 ## How Solana Is Used
 
 - **Solana Wallet Standard Integration** (`@solana/wallet-adapter-react`) supporting Phantom, Solflare, Backpack, and all Wallet Standard wallets.
-- **Live Mainnet Account Inspection** (`getBalance` + `getParsedTokenAccountsByOwner` across both **SPL Token** and **Token-2022** programs) via a resilient server-side RPC layer (`src/lib/solana-rpc.ts` & `/api/solana-rpc`).
+- **Live Mainnet Account Inspection** (`getBalance` + `getTokenAccountsByOwner` with `jsonParsed` across both **SPL Token** and **Token-2022** programs + onchain `ClaimStatus` PDA verification for Jupiter Merkle Distributors) via a resilient server-side RPC layer (`src/lib/solana-rpc.ts` & `/api/solana-rpc`).
 - **Onchain SOL Rent Reclamation**: Builds and signs real Solana transactions using `createCloseAccountInstruction` (and optional `createBurnCheckedInstruction` for sub-$0.10 spam dust) from `@solana/spl-token` to return locked SOL storage deposits directly to the user.
 - **Protected Onchain Swaps**: Builds and signs `VersionedTransaction` swaps via Jupiter v6 / v1 router after passing ClearSol's CoinGecko price-sanity check.
 - **Solana Actions / Blinks**: Exposes `/actions.json` and `/api/actions/check` with Solana Action headers.
