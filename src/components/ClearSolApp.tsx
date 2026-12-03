@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import dynamic from "next/dynamic";
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -34,12 +33,8 @@ import { ExploreAssetsView } from "./ExploreAssetsView";
 import { StandaloneConvertView } from "./StandaloneConvertView";
 import { WalletCleanView } from "./WalletCleanView";
 import { AirdropsCheckView } from "./AirdropsCheckView";
-
-const WalletMultiButtonDynamic = dynamic(
-  async () =>
-    (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
-  { ssr: false }
-);
+import { WalletProfileWidget } from "./WalletProfileWidget";
+import { WalletMenuButton } from "./WalletMenuButton";
 
 type MainTab = "check" | "explore" | "convert" | "wallet" | "airdrops";
 
@@ -443,9 +438,24 @@ export function ClearSolApp() {
               ))}
             </div>
 
-            <div className="clearsol-wallet-btn">
-              <WalletMultiButtonDynamic />
-            </div>
+            <WalletMenuButton
+              currency={currency}
+              onInspectToken={(mint) => {
+                setQuery(mint);
+                runTokenCheck(mint);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onOpenCleanWallet={(walletAddr) => {
+                setRoutedWalletAddress(walletAddr);
+                setTab("wallet");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onOpenAirdrops={(walletAddr) => {
+                setRoutedWalletAddress(walletAddr);
+                setTab("airdrops");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
           </div>
         </header>
 
@@ -685,6 +695,27 @@ export function ClearSolApp() {
 
               {/* Right Live Context Rail */}
               <aside className="space-y-5">
+                {/* Wallet Profile (Holdings, Real Cash-Out Value & Quick Actions) */}
+                <WalletProfileWidget
+                  currency={currency}
+                  previewAddress={detectedWallet ?? routedWalletAddress}
+                  onInspectToken={(mint) => {
+                    setQuery(mint);
+                    runTokenCheck(mint);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  onOpenCleanWallet={(walletAddr) => {
+                    setRoutedWalletAddress(walletAddr);
+                    setTab("wallet");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  onOpenAirdrops={(walletAddr) => {
+                    setRoutedWalletAddress(walletAddr);
+                    setTab("airdrops");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
+
                 {/* Live Speculation Alerts */}
                 <div className="cs-card p-5">
                   <div className="flex items-center justify-between gap-2">
