@@ -14,8 +14,11 @@ Most newcomers view crypto as lawless, confusing, and full of hidden traps: copy
 ### Explore Assets (Plain-English Guides) & Live Wallet Profile Dropdown
 ![ClearSol Explore Assets and Wallet Profile](public/screenshots/explore-wallet-profile.jpg)
 
-### Safety Check — Plain-English Token & Wallet Scanner
-![ClearSol Safety Check](public/screenshots/safety-check.jpg)
+### Protected Convert — Jupiter Router × CoinGecko Fair-Price Shield
+![ClearSol Protected Convert](public/screenshots/protected-convert.png)
+
+### Airdrops & FAQ — Eligible vs. Ineligible Anti-Phishing Shield
+![ClearSol Airdrops and FAQ](public/screenshots/airdrops-shield.jpg)
 
 ---
 
