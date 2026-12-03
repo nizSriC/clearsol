@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -51,6 +51,29 @@ const COMPARE_CHOICES = [
   { id: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", label: "Bonk (BONK)" },
 ];
 
+const MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function formatShortDate(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  const m = Number(parts[1]) - 1;
+  const d = parts[2];
+  return `${MONTHS_SHORT[m] ?? parts[1]} ${d}`;
+}
+
 export function RealWorldCompareView({
   discover,
   currency,
@@ -76,12 +99,14 @@ export function RealWorldCompareView({
   const [data, setData] = useState<CompareApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setLoading(true);
       setError(null);
+      setHoverIdx(null);
       try {
         const res = await fetch(
           `/api/compare-history?assets=${encodeURIComponent(
@@ -131,50 +156,125 @@ export function RealWorldCompareView({
     setCustomToken("");
   }
 
-  // Live RWA onchain spread cards (Solana DEX price vs CoinGecko Global RWA Benchmark)
   const rwaSpreadCards = (discover?.familiarAssets ?? []).filter(
-    (a) => (a.category === "stock" || a.category === "commodity") && a.priceUsd !== null
+    (a) =>
+      (a.category === "stock" || a.category === "commodity") &&
+      a.priceUsd !== null
   );
+
+  // Align all series onto a unified date timeline (using the longest series as x-axis reference)
+  const { timelineDates, alignedSeries, minMult, maxMult } = useMemo(() => {
+    const raw = data?.series ?? [];
+    if (raw.length === 0) {
+      return {
+        timelineDates: [] as string[],
+        alignedSeries: [] as Array<
+          CompareSeries & {
+            aligned: Array<{
+              date: string;
+              multiplier: number;
+              priceUsd: number;
+            }>;
+          }
+        >,
+        minMult: 0.85,
+        maxMult: 1.15,
+      };
+    }
+
+    const dateSet = new Set<string>();
+    for (const s of raw) {
+      for (const p of s.points) {
+        dateSet.add(p.date);
+      }
+    }
+    const sortedDates = Array.from(dateSet).sort();
+
+    let minM = 0.96;
+    let maxM = 1.04;
+
+    const mapped = raw.map((s) => {
+      const byDate = new Map(s.points.map((p) => [p.date, p]));
+      let lastKnown = s.points[0];
+      const aligned = sortedDates.map((d) => {
+        const hit = byDate.get(d);
+        if (hit) lastKnown = hit;
+        if (lastKnown.multiplier < minM) minM = lastKnown.multiplier;
+        if (lastKnown.multiplier > maxM) maxM = lastKnown.multiplier;
+        return {
+          date: d,
+          multiplier: lastKnown.multiplier,
+          priceUsd: lastKnown.priceUsd,
+        };
+      });
+      return { ...s, aligned };
+    });
+
+    const pad = Math.max((maxM - minM) * 0.12, 0.03);
+    return {
+      timelineDates: sortedDates,
+      alignedSeries: mapped,
+      minMult: Math.max(0.05, minM - pad),
+      maxMult: maxM + pad,
+    };
+  }, [data]);
 
   // SVG Chart Geometry
-  const chartWidth = 760;
-  const chartHeight = 250;
-  const padX = 46;
-  const padY = 22;
-
-  const allSeries = data?.series ?? [];
-  const allMultipliers = allSeries.flatMap((s) =>
-    s.points.map((p) => p.multiplier)
-  );
-  const minMult =
-    allMultipliers.length > 0 ? Math.min(0.92, ...allMultipliers) : 0.8;
-  const maxMult =
-    allMultipliers.length > 0 ? Math.max(1.08, ...allMultipliers) : 1.2;
+  const chartW = 820;
+  const chartH = 310;
+  const padL = 68;
+  const padR = 24;
+  const padT = 22;
+  const padB = 38;
+  const plotW = chartW - padL - padR;
+  const plotH = chartH - padT - padB;
   const multSpan = Math.max(maxMult - minMult, 0.05);
 
-  function mapY(multiplier: number): number {
-    const ratio = (multiplier - minMult) / multSpan;
-    return chartHeight - padY - ratio * (chartHeight - padY * 2);
-  }
+  const mapX = (idx: number) =>
+    timelineDates.length <= 1
+      ? padL
+      : padL + (idx / (timelineDates.length - 1)) * plotW;
 
-  function buildPath(points: CompareSeries["points"]): string {
-    if (points.length < 2) return "";
-    const innerW = chartWidth - padX * 2;
-    return points
-      .map((pt, idx) => {
-        const x = padX + (idx / (points.length - 1)) * innerW;
-        const y = mapY(pt.multiplier);
-        return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
-  }
+  const mapY = (m: number) =>
+    padT + plotH - ((m - minMult) / multSpan) * plotH;
+
+  // 5 horizontal Y-axis grid ticks
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(
+    (t) => minMult + t * (maxMult - minMult)
+  );
+
+  // Up to 6 vertical X-axis date ticks
+  const xTickIndices = useMemo(() => {
+    const n = timelineDates.length;
+    if (n <= 1) return [];
+    const count = Math.min(6, n);
+    const idxs: number[] = [];
+    for (let i = 0; i < count; i++) {
+      idxs.push(Math.round((i / (count - 1)) * (n - 1)));
+    }
+    return Array.from(new Set(idxs));
+  }, [timelineDates]);
 
   const baselineY = mapY(1);
   const activeRates = data?.fiatRates ?? rates;
 
+  function handlePointerMove(e: React.MouseEvent<SVGSVGElement>) {
+    if (timelineDates.length < 2) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = ((e.clientX - rect.left) / rect.width) * chartW;
+    const clamped = Math.max(padL, Math.min(chartW - padR, relX));
+    const idx = Math.round(
+      ((clamped - padL) / plotW) * (timelineDates.length - 1)
+    );
+    setHoverIdx(idx);
+  }
+
+  const activeHoverDate =
+    hoverIdx !== null ? timelineDates[hoverIdx] ?? null : null;
+
   return (
     <div className="space-y-6">
-      {/* Attention-Grabbing Hero Banner */}
+      {/* Hero Banner */}
       <section className="cs-card overflow-hidden p-6 sm:p-7">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
@@ -223,9 +323,9 @@ export function RealWorldCompareView({
         </div>
       </section>
 
-      {/* Main 2-Column Interactive Simulator + Live Spread Monitor */}
+      {/* Main 2-Column Simulator + Live Spread Monitor */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {/* Left: Interactive Real-World vs Crypto Chart */}
+        {/* Left: Detailed Interactive Chart */}
         <section className="cs-card space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -236,16 +336,14 @@ export function RealWorldCompareView({
                 </h3>
               </div>
               <p className="mt-0.5 text-xs text-[var(--cs-ink-subtle)]">
-                What would{" "}
+                Hover the chart to inspect exact daily values for{" "}
                 <strong className="text-[var(--cs-ink)]">
                   {formatFiat(investUsd, currency, activeRates)}
                 </strong>{" "}
-                invested {days} days ago be worth today—and how bumpy was the
-                ride?
+                invested {days} days ago.
               </p>
             </div>
 
-            {/* Amount + Timeframe Controls */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-full border border-[var(--cs-border)] bg-[var(--cs-surface-soft)] p-0.5 text-xs font-semibold">
                 {[100, 500, 1000].map((amt) => (
@@ -283,7 +381,7 @@ export function RealWorldCompareView({
             </div>
           </div>
 
-          {/* Asset Selector Pills + Custom Token Input */}
+          {/* Asset Selector Pills + Custom Token */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap gap-1.5">
               {COMPARE_CHOICES.map((c) => {
@@ -326,113 +424,338 @@ export function RealWorldCompareView({
             </form>
           </div>
 
-          {/* Interactive SVG Multi-Line Chart */}
-          <div className="cs-panel relative overflow-hidden p-4">
+          {/* Financial-Grade Interactive Chart */}
+          <div className="cs-panel relative p-4 sm:p-5">
             {loading ? (
-              <div className="flex h-60 items-center justify-center gap-2 text-xs text-[var(--cs-ink-subtle)]">
+              <div className="flex h-72 items-center justify-center gap-2 text-xs text-[var(--cs-ink-subtle)]">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Loading CoinGecko historical OHLCV data…</span>
+                <span>Loading CoinGecko daily OHLCV chart…</span>
               </div>
             ) : error ? (
-              <p className="py-12 text-center text-xs text-rose-600 dark:text-rose-400">
+              <p className="py-14 text-center text-xs text-rose-600 dark:text-rose-400">
                 {error}
               </p>
             ) : (
-              <div>
-                {/* Legend */}
-                <div className="mb-3 flex flex-wrap items-center gap-4 text-xs">
-                  {allSeries.map((s) => (
-                    <div key={s.id} className="inline-flex items-center gap-1.5">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: s.color }}
-                      />
-                      <span className="font-semibold text-[var(--cs-ink)]">
-                        {s.symbol}
-                      </span>
-                      <span
-                        className={`font-mono text-[11px] font-bold ${
-                          s.returnPct >= 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-rose-600 dark:text-rose-400"
-                        }`}
-                      >
-                        {s.returnPct >= 0 ? "+" : ""}
-                        {s.returnPct.toFixed(1)}%
-                      </span>
-                    </div>
-                  ))}
+              <div className="relative">
+                {/* Interactive Live Legend / Hover Readout Bar */}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cs-border)] pb-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-4">
+                    {alignedSeries.map((s) => {
+                      const pt =
+                        hoverIdx !== null
+                          ? s.aligned[hoverIdx]
+                          : s.aligned[s.aligned.length - 1];
+                      const val = investUsd * (pt?.multiplier ?? 1);
+                      const pct = ((pt?.multiplier ?? 1) - 1) * 100;
+                      return (
+                        <div
+                          key={s.id}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: s.color }}
+                          />
+                          <span className="font-bold text-[var(--cs-ink)]">
+                            {s.symbol}
+                          </span>
+                          <span className="font-mono text-[11px] font-semibold text-[var(--cs-ink)] tabular-nums">
+                            {formatFiat(val, currency, activeRates)}
+                          </span>
+                          <span
+                            className={`font-mono text-[11px] font-bold tabular-nums ${
+                              pct >= 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            ({pct >= 0 ? "+" : ""}
+                            {pct.toFixed(1)}%)
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <span className="font-mono text-[11px] font-semibold text-[var(--cs-ink-subtle)]">
+                    {activeHoverDate
+                      ? formatShortDate(activeHoverDate)
+                      : timelineDates.length > 0
+                      ? `${formatShortDate(timelineDates[0])} – ${formatShortDate(
+                          timelineDates[timelineDates.length - 1]
+                        )}`
+                      : ""}
+                  </span>
                 </div>
 
+                {/* SVG Plot */}
                 <svg
-                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                  className="h-56 w-full overflow-visible"
+                  viewBox={`0 0 ${chartW} ${chartH}`}
+                  className="h-72 w-full cursor-crosshair select-none"
+                  onMouseMove={handlePointerMove}
+                  onMouseLeave={() => setHoverIdx(null)}
                   role="img"
-                  aria-label="Historical asset comparison chart"
+                  aria-label="Daily historical comparison chart"
                 >
-                  {/* Baseline (1.0x starting investment) */}
+                  <defs>
+                    {alignedSeries[0] && (
+                      <linearGradient
+                        id="cs-lead-area"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor={alignedSeries[0].color}
+                          stopOpacity="0.16"
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor={alignedSeries[0].color}
+                          stopOpacity="0"
+                        />
+                      </linearGradient>
+                    )}
+                  </defs>
+
+                  {/* Horizontal Dashed Gridlines + Y-Axis Fiat Labels */}
+                  {yTicks.map((tick, i) => {
+                    const y = mapY(tick);
+                    const tickVal = investUsd * tick;
+                    return (
+                      <g key={i}>
+                        <line
+                          x1={padL}
+                          x2={chartW - padR}
+                          y1={y}
+                          y2={y}
+                          stroke="currentColor"
+                          strokeOpacity={0.12}
+                          strokeDasharray="3 4"
+                        />
+                        <text
+                          x={padL - 8}
+                          y={y + 3.5}
+                          textAnchor="end"
+                          fill="currentColor"
+                          fillOpacity={0.6}
+                          fontSize="10.5"
+                          fontFamily="monospace"
+                        >
+                          {formatFiat(tickVal, currency, activeRates, true)}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Vertical Dashed Gridlines + X-Axis Calendar Dates */}
+                  {xTickIndices.map((idx) => {
+                    const x = mapX(idx);
+                    return (
+                      <g key={idx}>
+                        <line
+                          x1={x}
+                          x2={x}
+                          y1={padT}
+                          y2={padT + plotH}
+                          stroke="currentColor"
+                          strokeOpacity={0.1}
+                          strokeDasharray="3 4"
+                        />
+                        <text
+                          x={x}
+                          y={chartH - 12}
+                          textAnchor="middle"
+                          fill="currentColor"
+                          fillOpacity={0.65}
+                          fontSize="10.5"
+                          fontFamily="monospace"
+                        >
+                          {formatShortDate(timelineDates[idx])}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* X & Y Axis Hairline Borders */}
                   <line
-                    x1={padX}
-                    x2={chartWidth - padX}
+                    x1={padL}
+                    x2={padL}
+                    y1={padT}
+                    y2={padT + plotH}
+                    stroke="currentColor"
+                    strokeOpacity={0.2}
+                  />
+                  <line
+                    x1={padL}
+                    x2={chartW - padR}
+                    y1={padT + plotH}
+                    y2={padT + plotH}
+                    stroke="currentColor"
+                    strokeOpacity={0.2}
+                  />
+
+                  {/* Highlighted Starting Investment Baseline (1.0x) */}
+                  <line
+                    x1={padL}
+                    x2={chartW - padR}
                     y1={baselineY}
                     y2={baselineY}
                     stroke="currentColor"
-                    strokeOpacity={0.22}
-                    strokeDasharray="4 4"
+                    strokeOpacity={0.35}
+                    strokeDasharray="6 4"
+                    strokeWidth={1.2}
                   />
-                  <text
-                    x={4}
-                    y={baselineY + 4}
-                    fill="currentColor"
-                    fillOpacity={0.55}
-                    fontSize="10"
-                    fontFamily="monospace"
-                  >
-                    Start
-                  </text>
 
-                  {/* Top & Bottom Reference Labels */}
-                  <text
-                    x={4}
-                    y={padY + 4}
-                    fill="currentColor"
-                    fillOpacity={0.55}
-                    fontSize="10"
-                    fontFamily="monospace"
-                  >
-                    {Math.round((maxMult - 1) * 100) >= 0 ? "+" : ""}
-                    {Math.round((maxMult - 1) * 100)}%
-                  </text>
-                  <text
-                    x={4}
-                    y={chartHeight - padY + 4}
-                    fill="currentColor"
-                    fillOpacity={0.55}
-                    fontSize="10"
-                    fontFamily="monospace"
-                  >
-                    {Math.round((minMult - 1) * 100)}%
-                  </text>
-
-                  {/* Asset Curves */}
-                  {allSeries.map((s) => (
+                  {/* Subtle Area Fill Under First Series */}
+                  {alignedSeries[0] && alignedSeries[0].aligned.length >= 2 && (
                     <path
-                      key={s.id}
-                      d={buildPath(s.points)}
-                      fill="none"
-                      stroke={s.color}
-                      strokeWidth={2.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                      d={`${alignedSeries[0].aligned
+                        .map(
+                          (pt, idx) =>
+                            `${idx === 0 ? "M" : "L"}${mapX(idx).toFixed(
+                              1
+                            )},${mapY(pt.multiplier).toFixed(1)}`
+                        )
+                        .join(" ")} L${mapX(
+                        alignedSeries[0].aligned.length - 1
+                      ).toFixed(1)},${(padT + plotH).toFixed(1)} L${padL},${(
+                        padT + plotH
+                      ).toFixed(1)} Z`}
+                      fill="url(#cs-lead-area)"
                     />
-                  ))}
+                  )}
+
+                  {/* Data Lines */}
+                  {alignedSeries.map((s) => {
+                    const d = s.aligned
+                      .map(
+                        (pt, idx) =>
+                          `${idx === 0 ? "M" : "L"}${mapX(idx).toFixed(
+                            1
+                          )},${mapY(pt.multiplier).toFixed(1)}`
+                      )
+                      .join(" ");
+                    const lastPt = s.aligned[s.aligned.length - 1];
+                    return (
+                      <g key={s.id}>
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={s.color}
+                          strokeWidth={2.4}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        {/* End dot */}
+                        {hoverIdx === null && lastPt && (
+                          <circle
+                            cx={mapX(s.aligned.length - 1)}
+                            cy={mapY(lastPt.multiplier)}
+                            r={3.5}
+                            fill={s.color}
+                          />
+                        )}
+                      </g>
+                    );
+                  })}
+
+                  {/* Interactive Hover Crosshair + Active Points */}
+                  {hoverIdx !== null && (
+                    <g>
+                      <line
+                        x1={mapX(hoverIdx)}
+                        x2={mapX(hoverIdx)}
+                        y1={padT}
+                        y2={padT + plotH}
+                        stroke="currentColor"
+                        strokeOpacity={0.45}
+                        strokeDasharray="4 3"
+                        strokeWidth={1.2}
+                      />
+                      {alignedSeries.map((s) => {
+                        const pt = s.aligned[hoverIdx];
+                        if (!pt) return null;
+                        return (
+                          <circle
+                            key={s.id}
+                            cx={mapX(hoverIdx)}
+                            cy={mapY(pt.multiplier)}
+                            r={4.5}
+                            fill={s.color}
+                            stroke="var(--cs-surface)"
+                            strokeWidth={2}
+                          />
+                        );
+                      })}
+                    </g>
+                  )}
                 </svg>
+
+                {/* Floating Tooltip Box on Hover */}
+                {hoverIdx !== null && activeHoverDate && (
+                  <div
+                    className="cs-card pointer-events-none absolute top-14 z-20 w-56 p-3 text-xs shadow-xl"
+                    style={{
+                      left:
+                        hoverIdx > timelineDates.length * 0.6
+                          ? "1.25rem"
+                          : "auto",
+                      right:
+                        hoverIdx > timelineDates.length * 0.6
+                          ? "auto"
+                          : "1.25rem",
+                    }}
+                  >
+                    <p className="border-b border-[var(--cs-border)] pb-1.5 font-mono text-[11px] font-bold text-[var(--cs-ink)]">
+                      {activeHoverDate} ({formatShortDate(activeHoverDate)})
+                    </p>
+                    <div className="mt-2 space-y-1.5">
+                      {alignedSeries.map((s) => {
+                        const pt = s.aligned[hoverIdx];
+                        if (!pt) return null;
+                        const val = investUsd * pt.multiplier;
+                        const pct = (pt.multiplier - 1) * 100;
+                        return (
+                          <div
+                            key={s.id}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cs-ink)]">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: s.color }}
+                              />
+                              {s.symbol}
+                            </span>
+                            <span className="font-mono tabular-nums">
+                              <strong className="text-[var(--cs-ink)]">
+                                {formatFiat(val, currency, activeRates)}
+                              </strong>{" "}
+                              <span
+                                className={
+                                  pct >= 0
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-rose-600 dark:text-rose-400"
+                                }
+                              >
+                                {pct >= 0 ? "+" : ""}
+                                {pct.toFixed(1)}%
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           {/* Plain-English Outcome & Comfort Table */}
-          {allSeries.length > 0 && (
+          {alignedSeries.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -445,7 +768,7 @@ export function RealWorldCompareView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--cs-border)]">
-                  {allSeries.map((s) => {
+                  {alignedSeries.map((s) => {
                     const finalUsd = investUsd * (1 + s.returnPct / 100);
                     return (
                       <tr key={s.id}>
@@ -542,8 +865,7 @@ export function RealWorldCompareView({
                           }`}
                         >
                           {spreadPct >= 0 ? "+" : ""}
-                          {spreadPct.toFixed(2)}%{" "}
-                          {isFair ? "Fair" : "Spread"}
+                          {spreadPct.toFixed(2)}% {isFair ? "Fair" : "Spread"}
                         </span>
                       )}
                     </div>
