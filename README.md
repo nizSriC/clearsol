@@ -1,8 +1,14 @@
-# ClearSol — Solana Without Chaos
+# ClearSol — Solana in Plain English
 
-**ClearSol** is a beginner-first consumer app for Solana built for the **CoinGecko API × Superteam Long Tail Hackathon** (*Consumer Apps* track).
+**Live App:** https://clearsol.vercel.app  
+**GitHub Repo:** https://github.com/nizSriC/clearsol  
+**Track:** Consumer Apps — CoinGecko API × Superteam Long Tail Hackathon
 
-Most newcomers view crypto as lawless, confusing, and full of hidden traps: copycat tokens, unreadable contract flags, wallet balances inflated by illiquid hype, and leftover spam accounts locking up SOL. ClearSol puts a clean consumer fintech layer on top of Solana—translating CoinGecko's long-tail market, RWA, and onchain pool intelligence into plain English and safe 1-click actions.
+Most newcomers view crypto as lawless, confusing, and full of hidden traps: copycat tokens, unreadable contract flags, wallet balances inflated by illiquid hype, fake airdrop drainers, and leftover spam accounts locking up SOL. ClearSol puts a clean consumer fintech layer on top of Solana—translating CoinGecko's long-tail market, RWA, and onchain pool intelligence into plain English and safe 1-click actions.
+
+## Screenshots
+
+![ClearSol Safety Check](public/screenshots/safety-check.jpg)
 
 ---
 
