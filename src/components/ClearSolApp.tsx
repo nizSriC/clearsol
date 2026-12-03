@@ -167,7 +167,7 @@ export function ClearSolApp() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    async function loadDiscover() {
       try {
         const res = await fetch("/api/discover");
         if (res.ok) {
@@ -179,13 +179,17 @@ export function ClearSolApp() {
       } finally {
         if (!cancelled) setLoadingDiscover(false);
       }
-    })();
+    }
+
+    loadDiscover();
+    const interval = setInterval(loadDiscover, 60_000);
 
     if (initialTokenParam) {
       runTokenCheck(initialTokenParam);
     }
     return () => {
       cancelled = true;
+      clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

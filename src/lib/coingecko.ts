@@ -743,8 +743,12 @@ export async function buildTokenSafetyReport(
 export async function buildDiscoverData(): Promise<DiscoverResponse> {
   const mintCsv = FAMILIAR_SOLANA_ASSETS.map((a) => a.mintAddress).join(",");
 
-  const [fiatWrap, multiWrap, rwaWrap, trendingWrap] = await Promise.all([
+  const [fiatWrap, simpleChangeWrap, multiWrap, rwaWrap, trendingWrap] = await Promise.all([
     getFiatRates(),
+    cgFetch<Record<string, { usd?: number; usd_24h_change?: number }>>(
+      "/simple/price?ids=solana,usd-coin,ondo-us-dollar-yield,coinbase-wrapped-btc,tether-gold&vs_currencies=usd&include_24hr_change=true",
+      60_000
+    ).catch(() => null),
     cgFetch<{
       data?: Array<{
         attributes?: {
@@ -859,21 +863,35 @@ export async function buildDiscoverData(): Promise<DiscoverResponse> {
   }));
 
   const rwaPriceMap = new Map<string, number>();
+  const rwaChangeMap = new Map<string, number>();
   for (const r of rwaList) {
     if (r.id && r.currentPrice !== null) {
       rwaPriceMap.set(r.id, r.currentPrice);
+    }
+    if (r.id && r.priceChange24h !== null) {
+      rwaChangeMap.set(r.id, r.priceChange24h);
     }
   }
 
   const familiarAssets: CuratedAssetCard[] = FAMILIAR_SOLANA_ASSETS.map((def) => {
     const live = byMint.get(def.mintAddress);
     const refPrice = def.rwaId ? rwaPriceMap.get(def.rwaId) ?? null : null;
+    const simpleEntry = def.coingeckoId
+      ? simpleChangeWrap?.data?.[def.coingeckoId]
+      : undefined;
+    const change24h =
+      live?.change24h ??
+      toNum(simpleEntry?.usd_24h_change) ??
+      (def.rwaId ? rwaChangeMap.get(def.rwaId) ?? null : null);
     const liq = live?.liquidityUsd ?? null;
     return {
       ...def,
-      priceUsd: live?.priceUsd ?? (def.id === "sol" ? fiatWrap.rates.solUsd : def.id === "usdc" ? 1 : refPrice),
+      priceUsd:
+        live?.priceUsd ??
+        toNum(simpleEntry?.usd) ??
+        (def.id === "sol" ? fiatWrap.rates.solUsd : def.id === "usdc" ? 1 : refPrice),
       referencePriceUsd: refPrice,
-      priceChange24h: live?.change24h ?? null,
+      priceChange24h: change24h,
       liquidityUsd: liq,
       verdict: liq === null || liq >= 25_000 ? "trusted" : "caution",
     };
