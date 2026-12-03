@@ -51,39 +51,7 @@ async function fetchSeriesForAsset(
     }
   }
 
-  // 1. Try CoinGecko Onchain Token OHLCV (works for tokenized stocks, RWAs, and any of 51M+ Solana tokens)
-  try {
-    const res = await cgFetch<OhlcvResponse>(
-      `/onchain/networks/solana/tokens/${mint}/ohlcv/day?aggregate=1&limit=${days}&include_empty_intervals=true`,
-      120_000
-    );
-    const list = res.data?.data?.attributes?.ohlcv_list ?? [];
-    if (list.length >= 2) {
-      // OHLCV returns newest first -> reverse to chronological order
-      const points = [...list]
-        .reverse()
-        .map(([ts, , , , close]) => ({
-          ts: ts * 1000,
-          price: Number(close),
-        }))
-        .filter((p) => Number.isFinite(p.price) && p.price > 0);
-
-      if (points.length >= 2) {
-        return {
-          id: familiar?.id ?? mint,
-          name: familiar?.familiarName ?? res.data?.meta?.base?.name ?? mint.slice(0, 6),
-          symbol: familiar?.symbol ?? res.data?.meta?.base?.symbol ?? "TOKEN",
-          mint,
-          points,
-          tier: res.tier,
-        };
-      }
-    }
-  } catch {
-    // Fall back to /coins/{id}/market_chart if familiar coin has coingeckoId
-  }
-
-  // 2. Fallback to CoinGecko Market Chart for major coins
+  // 1. For major coins with an official CoinGecko ID, use global USD market_chart first (100% accurate USD closes)
   if (familiar?.coingeckoId) {
     try {
       const res = await cgFetch<MarketChartResponse>(
@@ -104,8 +72,39 @@ async function fetchSeriesForAsset(
         };
       }
     } catch {
-      return null;
+      // Fall through to onchain OHLCV
     }
+  }
+
+  // 2. CoinGecko Onchain Token OHLCV in USD (for tokenized stocks, RWAs, and any of 51M+ Solana tokens)
+  try {
+    const res = await cgFetch<OhlcvResponse>(
+      `/onchain/networks/solana/tokens/${mint}/ohlcv/day?aggregate=1&limit=${days}&currency=usd&include_empty_intervals=true`,
+      120_000
+    );
+    const list = res.data?.data?.attributes?.ohlcv_list ?? [];
+    if (list.length >= 2) {
+      const points = [...list]
+        .reverse()
+        .map(([ts, , , , close]) => ({
+          ts: ts * 1000,
+          price: Number(close),
+        }))
+        .filter((p) => Number.isFinite(p.price) && p.price > 0);
+
+      if (points.length >= 2) {
+        return {
+          id: familiar?.id ?? mint,
+          name: familiar?.familiarName ?? res.data?.meta?.base?.name ?? mint.slice(0, 6),
+          symbol: familiar?.symbol ?? res.data?.meta?.base?.symbol ?? "TOKEN",
+          mint,
+          points,
+          tier: res.tier,
+        };
+      }
+    }
+  } catch {
+    return null;
   }
 
   return null;

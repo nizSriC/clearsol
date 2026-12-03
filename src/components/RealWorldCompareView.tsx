@@ -783,6 +783,8 @@ export function RealWorldCompareView({
                                 {s.name}
                               </p>
                               <p className="text-[11px] text-[var(--cs-ink-subtle)]">
+                                {formatFiat(s.startPriceUsd, currency, activeRates)} →{" "}
+                                {formatFiat(s.endPriceUsd, currency, activeRates)} •{" "}
                                 {s.comfortLabel}
                               </p>
                             </div>
