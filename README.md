@@ -1,6 +1,7 @@
 # ClearSol — Solana in Plain English
 
 **Live App:** https://clearsol.vercel.app  
+**Demo Video (2m52s):** https://www.loom.com/share/fd4afbeb12d54c73899e17cb03dfc6c2  
 **GitHub Repo:** https://github.com/nizSriC/clearsol  
 **Track:** Consumer Apps — CoinGecko API × Superteam Long Tail Hackathon
 
