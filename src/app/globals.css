@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --cs-canvas: #f5f7f4;
+  --cs-surface: #ffffff;
+  --cs-surface-soft: #eef2ec;
+  --cs-border: #dde3da;
+  --cs-border-strong: #c7d1c3;
+  --cs-ink: #0e0f0c;
+  --cs-ink-muted: #4a4f49;
+  --cs-ink-subtle: #6e756d;
+  --cs-primary: #9fe870;
+  --cs-primary-hover: #8be056;
+  --cs-primary-ink: #0e0f0c;
+  --cs-forest: #163300;
+  --cs-forest-soft: #e6f5dc;
+}
+
+.dark {
+  --cs-canvas: #0b0e0c;
+  --cs-surface: #131815;
+  --cs-surface-soft: #1a221d;
+  --cs-border: #252f29;
+  --cs-border-strong: #35433b;
+  --cs-ink: #f3f6f2;
+  --cs-ink-muted: #a6b0a8;
+  --cs-ink-subtle: #78847b;
+  --cs-primary: #9fe870;
+  --cs-primary-hover: #b3f08a;
+  --cs-primary-ink: #0b0e0c;
+  --cs-forest: #9fe870;
+  --cs-forest-soft: rgba(159, 232, 112, 0.12);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--cs-canvas);
+  --color-foreground: var(--cs-ink);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--cs-canvas);
+  color: var(--cs-ink);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Standardized ClearSol Surface & Control System */
+.cs-card {
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
+  border-radius: 1rem;
+}
+
+.cs-panel {
+  background: var(--cs-surface-soft);
+  border: 1px solid var(--cs-border);
+  border-radius: 0.75rem;
+}
+
+.cs-input-wrap {
+  background: var(--cs-surface-soft);
+  border: 1px solid var(--cs-border);
+  border-radius: 0.75rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.cs-input-wrap:focus-within {
+  background: var(--cs-surface);
+  border-color: var(--cs-ink);
+}
+
+.cs-btn-primary {
+  background: var(--cs-primary);
+  color: var(--cs-primary-ink);
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 100ms ease, opacity 150ms ease;
+}
+
+.cs-btn-primary:hover:not(:disabled) {
+  background: var(--cs-primary-hover);
+}
+
+.cs-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.cs-btn-secondary {
+  background: var(--cs-surface);
+  color: var(--cs-ink);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.cs-btn-secondary:hover:not(:disabled) {
+  background: var(--cs-surface-soft);
+}
+
+.cs-pill {
+  background: var(--cs-surface-soft);
+  color: var(--cs-ink-muted);
+  border: 1px solid var(--cs-border);
+  border-radius: 9999px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.cs-pill:hover {
+  border-color: var(--cs-border-strong);
+  color: var(--cs-ink);
+}
+
+.cs-pill-active {
+  background: var(--cs-ink);
+  color: var(--cs-surface);
+  border: 1px solid var(--cs-ink);
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+/* Standardized Solana Wallet Adapter pill button */
+.clearsol-wallet-btn .wallet-adapter-button {
+  background-color: var(--cs-primary) !important;
+  color: var(--cs-primary-ink) !important;
+  border-radius: 9999px !important;
+  height: 2.25rem !important;
+  padding: 0 1rem !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  font-family: var(--font-geist-sans), system-ui, sans-serif !important;
+  transition: background-color 150ms ease !important;
+}
+
+.clearsol-wallet-btn .wallet-adapter-button:hover {
+  background-color: var(--cs-primary-hover) !important;
+}
