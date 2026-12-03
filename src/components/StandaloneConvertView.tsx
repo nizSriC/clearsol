@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { FAMILIAR_SOLANA_ASSETS } from "@/lib/curated-assets";
 import type { CurrencyCode, FiatRates } from "@/lib/types";
 import { ProtectedSwapCard } from "./ProtectedSwapCard";
@@ -39,20 +39,20 @@ export function StandaloneConvertView({
   const [customMint, setCustomMint] = useState("");
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="cs-card p-6 sm:p-7">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--cs-ink)]">
-          Protected Convert
-        </h1>
-        <p className="mt-1.5 text-sm text-[var(--cs-ink-muted)]">
-          Pick a verified asset or paste any Solana mint. ClearSol compares
-          Jupiter&apos;s live swap route against CoinGecko&apos;s independent
-          market price and blocks unfair trades.
+        <h2 className="text-xl font-bold tracking-tight text-[var(--cs-ink)]">
+          Jupiter Router × CoinGecko Price Shield
+        </h2>
+        <p className="mt-1 text-sm text-[var(--cs-ink-muted)]">
+          Pick a verified asset or paste any Solana mint. ClearSol verifies
+          Jupiter&apos;s live quote against CoinGecko&apos;s independent market
+          price before you sign.
         </p>
 
         <div className="mt-5">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--cs-ink-subtle)]">
-            Select Asset
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--cs-ink-subtle)]">
+            Target Asset
           </span>
           <div className="mt-2 flex flex-wrap gap-2">
             {CONVERT_PRESETS.map((preset) => {
@@ -127,6 +127,46 @@ export function StandaloneConvertView({
           </button>
         </div>
       </div>
+
+      {/* Right Rail: Price Shield Rules */}
+      <aside className="space-y-4">
+        <div className="cs-card space-y-4 p-5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--cs-ink)]">
+            How Price Shield Protects You
+          </h3>
+          <div className="space-y-3 text-xs leading-relaxed text-[var(--cs-ink-muted)]">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <p>
+                <strong className="text-[var(--cs-ink)]">
+                  Independent Fair-Value Check:
+                </strong>{" "}
+                Every Jupiter quote is cross-checked in USD against CoinGecko
+                before your wallet opens.
+              </p>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <p>
+                <strong className="text-[var(--cs-ink)]">
+                  1.0% Slippage Cap:
+                </strong>{" "}
+                Protects newcomers from MEV sandwich attacks on volatile swaps.
+              </p>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <p>
+                <strong className="text-[var(--cs-ink)]">
+                  Auto-Block Above 5% Gap:
+                </strong>{" "}
+                If thin liquidity or off-hours spread would cost you more than
+                5%, ClearSol locks the swap button automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }
