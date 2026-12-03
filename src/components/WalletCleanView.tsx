@@ -29,7 +29,34 @@ import type {
 import { formatFiat, shortenAddress } from "@/lib/format";
 import { CoingeckoBadge } from "./CoingeckoAttribution";
 
-type WalletSubTab = "safe" | "risky" | "cleanup";
+type WalletSubTab = "safe" | "risky" | "cleanup" | "pnl";
+
+interface WalletPnlData {
+  totalRealizedPnlUsd: number;
+  totalUnrealizedPnlUsd: number;
+  totalTokensTracked: number;
+  winRatePct: number | null;
+  bestTrade: {
+    symbol: string;
+    name: string;
+    totalPnlUsd: number;
+  } | null;
+  worstTrade: {
+    symbol: string;
+    name: string;
+    totalPnlUsd: number;
+  } | null;
+  tokenStats: Array<{
+    address: string;
+    name: string;
+    symbol: string;
+    realizedPnlUsd: number;
+    unrealizedPnlUsd: number;
+    totalPnlUsd: number;
+    buys: number;
+    sells: number;
+  }>;
+}
 
 export function WalletCleanView({
   currency,
@@ -52,6 +79,9 @@ export function WalletCleanView({
   const [cleaning, setCleaning] = useState(false);
   const [includeDust, setIncludeDust] = useState(false);
   const [report, setReport] = useState<WalletXRayReport | null>(null);
+  const [pnlData, setPnlData] = useState<WalletPnlData | null>(null);
+  const [loadingPnl, setLoadingPnl] = useState(false);
+  const [pnlError, setPnlError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cleanupSig, setCleanupSig] = useState<string | null>(null);
 
@@ -61,6 +91,8 @@ export function WalletCleanView({
     setLoading(true);
     setError(null);
     setCleanupSig(null);
+    setPnlData(null);
+    setPnlError(null);
     try {
       const res = await fetch(
         `/api/wallet-xray?address=${encodeURIComponent(trimmed)}`
@@ -74,6 +106,27 @@ export function WalletCleanView({
       setError(err instanceof Error ? err.message : "Wallet scan failed");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadPnl(targetAddress: string) {
+    setLoadingPnl(true);
+    setPnlError(null);
+    try {
+      const res = await fetch(
+        `/api/wallet-pnl?address=${encodeURIComponent(targetAddress)}`
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Wallet PnL unavailable.");
+      }
+      setPnlData(json as WalletPnlData);
+    } catch (err) {
+      setPnlError(
+        err instanceof Error ? err.message : "Could not load Wallet PnL."
+      );
+    } finally {
+      setLoadingPnl(false);
     }
   }
 
@@ -370,6 +423,20 @@ export function WalletCleanView({
                 Reclaim SOL Cleanup (
                 {report.reclaimableEmptyCount + report.dustCount})
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubTab("pnl");
+                  if (!pnlData && !loadingPnl) {
+                    loadPnl(report.walletAddress);
+                  }
+                }}
+                className={`px-3.5 py-1.5 text-xs ${
+                  subTab === "pnl" ? "cs-pill-active" : "cs-pill"
+                }`}
+              >
+                Trading Reality (PnL)
+              </button>
             </div>
 
             {onOpenAirdrops && (
@@ -639,6 +706,121 @@ export function WalletCleanView({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {subTab === "pnl" && (
+            <div className="cs-card space-y-5 p-6">
+              <div>
+                <h3 className="text-base font-bold text-[var(--cs-ink)]">
+                  Trading Reality Report (CoinGecko Wallet PnL)
+                </h3>
+                <p className="mt-0.5 text-xs text-[var(--cs-ink-muted)]">
+                  Honest summary of realized profits, open gains/losses, and win
+                  rate across Solana trades.
+                </p>
+              </div>
+
+              {loadingPnl ? (
+                <div className="flex items-center gap-2 py-6 text-xs text-[var(--cs-ink-subtle)]">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Fetching Solana Wallet PnL from CoinGecko…</span>
+                </div>
+              ) : pnlError ? (
+                <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+                  {pnlError}
+                </p>
+              ) : pnlData ? (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="cs-panel p-4">
+                      <span className="text-xs text-[var(--cs-ink-subtle)]">
+                        Realized Profit / Loss
+                      </span>
+                      <p
+                        className={`mt-1 text-xl font-bold tabular-nums ${
+                          pnlData.totalRealizedPnlUsd >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {pnlData.totalRealizedPnlUsd >= 0 ? "+" : ""}
+                        {formatFiat(
+                          pnlData.totalRealizedPnlUsd,
+                          currency,
+                          report.fiatRates
+                        )}
+                      </p>
+                    </div>
+                    <div className="cs-panel p-4">
+                      <span className="text-xs text-[var(--cs-ink-subtle)]">
+                        Unrealized (Open Positions)
+                      </span>
+                      <p
+                        className={`mt-1 text-xl font-bold tabular-nums ${
+                          pnlData.totalUnrealizedPnlUsd >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {pnlData.totalUnrealizedPnlUsd >= 0 ? "+" : ""}
+                        {formatFiat(
+                          pnlData.totalUnrealizedPnlUsd,
+                          currency,
+                          report.fiatRates
+                        )}
+                      </p>
+                    </div>
+                    <div className="cs-panel p-4">
+                      <span className="text-xs text-[var(--cs-ink-subtle)]">
+                        Win Rate
+                      </span>
+                      <p className="mt-1 text-xl font-bold text-[var(--cs-ink)] tabular-nums">
+                        {pnlData.winRatePct !== null
+                          ? `${pnlData.winRatePct.toFixed(0)}%`
+                          : "—"}
+                      </p>
+                      <span className="text-[11px] text-[var(--cs-ink-subtle)]">
+                        Across {pnlData.totalTokensTracked} tracked tokens
+                      </span>
+                    </div>
+                  </div>
+
+                  {pnlData.tokenStats.length > 0 && (
+                    <div className="divide-y divide-[var(--cs-border)] border-t border-[var(--cs-border)] pt-2">
+                      {pnlData.tokenStats.map((t) => (
+                        <div
+                          key={t.address || t.symbol}
+                          className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                        >
+                          <div>
+                            <p className="font-bold text-[var(--cs-ink)]">
+                              {t.name} ({t.symbol})
+                            </p>
+                            <p className="text-[11px] text-[var(--cs-ink-subtle)]">
+                              {t.buys} buys • {t.sells} sells
+                            </p>
+                          </div>
+                          <span
+                            className={`font-mono font-bold tabular-nums ${
+                              t.totalPnlUsd >= 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {t.totalPnlUsd >= 0 ? "+" : ""}
+                            {formatFiat(
+                              t.totalPnlUsd,
+                              currency,
+                              report.fiatRates
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </div>
           )}
 

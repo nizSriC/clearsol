@@ -16,6 +16,7 @@ import {
   Search,
   ShieldCheck,
   Sun,
+  TrendingUp,
   Wallet,
   X,
 } from "lucide-react";
@@ -35,8 +36,9 @@ import { WalletCleanView } from "./WalletCleanView";
 import { AirdropsCheckView } from "./AirdropsCheckView";
 import { WalletProfileWidget } from "./WalletProfileWidget";
 import { WalletMenuButton } from "./WalletMenuButton";
+import { RealWorldCompareView } from "./RealWorldCompareView";
 
-type MainTab = "check" | "explore" | "convert" | "wallet" | "airdrops";
+type MainTab = "compare" | "check" | "explore" | "convert" | "wallet" | "airdrops";
 
 const FALLBACK_RATES: FiatRates = {
   usd: 1,
@@ -46,6 +48,10 @@ const FALLBACK_RATES: FiatRates = {
 };
 
 const TAB_META: Record<MainTab, { title: string; subtitle: string }> = {
+  compare: {
+    title: "Stocks & Compare",
+    subtitle: "Own real-world stocks & gold on Solana — compare history & live DEX spreads",
+  },
   check: {
     title: "Safety Check",
     subtitle: "Inspect any Solana token contract, pool depth, or wallet address",
@@ -72,7 +78,9 @@ export function ClearSolApp() {
   const searchParams = useSearchParams();
   const initialTokenParam = searchParams.get("token");
 
-  const [tab, setTab] = useState<MainTab>("check");
+  const [tab, setTab] = useState<MainTab>(
+    initialTokenParam ? "check" : "compare"
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>("usd");
   const [darkMode, setDarkMode] = useState(true);
@@ -196,6 +204,7 @@ export function ClearSolApp() {
   ];
 
   const MARKET_NAV: Array<{ id: MainTab; label: string; icon: React.ReactNode }> = [
+    { id: "compare", label: "Stocks & Compare", icon: <TrendingUp className="h-4 w-4" /> },
     { id: "explore", label: "Explore Assets", icon: <Building2 className="h-4 w-4" /> },
     { id: "convert", label: "Protected Convert", icon: <ArrowRightLeft className="h-4 w-4" /> },
   ];
@@ -461,6 +470,25 @@ export function ClearSolApp() {
 
         {/* Full-Width Workspace Body */}
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {/* TAB 0: STOCKS & COMPARE (Flagship Real-World vs Crypto Hub) */}
+          {tab === "compare" && (
+            <RealWorldCompareView
+              discover={discover}
+              currency={currency}
+              rates={activeRates}
+              onConvertToken={(mint, symbol) => {
+                setConvertTarget({ mint, symbol });
+                setTab("convert");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onInspectToken={(mint) => {
+                setQuery(mint);
+                runTokenCheck(mint);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          )}
+
           {/* TAB 1: SAFETY CHECK (Rich 2-Column Workspace — No Empty Void!) */}
           {tab === "check" && (
             <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">

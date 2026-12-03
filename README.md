@@ -38,6 +38,8 @@ Most newcomers view crypto as lawless, confusing, and full of hidden traps: copy
 
 All CoinGecko requests run server-side (`src/lib/coingecko.ts`) with short-TTL caching so API keys are never exposed to the client:
 
+- **`GET /onchain/networks/solana/tokens/{address}/ohlcv/day`** & **`GET /coins/{id}/market_chart`** — Powers the interactive Real-World Stocks & Gold vs. Crypto historical comparison chart and Max Drawdown calculator.
+- **`GET /onchain/wallets/{address}/pnl?networks=solana`** *(Analyst plan)* — Powers the Wallet Trading Reality (PnL) report inside `Clean Wallet` (realized/unrealized PnL and win rate).
 - **`GET /onchain/networks/solana/tokens/{address}?include=top_pools`** — Real-time USD token price, FDV, 24h volume, active DEX pool cash reserves (`reserve_in_usd`), pool creation age, and 24h buy/sell transaction counts.
 - **`GET /onchain/networks/solana/tokens/{address}/info`** — Onchain `gt_score`, `mint_authority` & `freeze_authority` security flags, metadata, and CoinGecko coin mapping.
 - **`GET /onchain/networks/solana/tokens/{address}/top_holders`** *(Analyst plan)* — Top holder wallet ownership percentages to detect insider supply concentration.
